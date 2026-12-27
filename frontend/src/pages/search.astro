@@ -1,0 +1,10 @@
+---
+import "../styles/global.css";
+---
+<html lang="en"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>My documents — Neural Search</title></head><body>
+<header class="site-header"><a class="brand" href="/">Neural Search</a><span>My documents</span></header>
+<main class="workspace">
+<aside class="library"><h1>My documents</h1><p>Add PDF or Word files to search their text.</p><form id="upload"><label for="file">Choose a PDF or DOCX</label><input id="file" type="file" accept=".pdf,.docx" required /><button type="submit">Add document</button></form><p id="job" role="status" aria-live="polite"></p><ul id="files"></ul></aside>
+<section class="search"><h2>Search the library</h2><form id="search-form"><label for="query">Describe what you remember</label><div class="query-row"><input id="query" type="search" placeholder="A phrase, idea, or detail" required /><button type="submit" class="primary">Find passages</button></div></form><label class="compare"><input id="compare" type="checkbox" /> Compare BM25 and hybrid ranks</label><p id="search-status" role="status" aria-live="polite">Add a document to begin.</p><div id="results"></div></section>
+<aside class="detail"><h2>Source passage</h2><p id="detail-empty">Choose a result to read its passage here.</p><div id="detail-content"></div></aside>
+</main><script is:inline src="/app.js"></script></body></html>

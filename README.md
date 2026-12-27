@@ -322,3 +322,7 @@ Vague queries are the primary gap. Addressed in Phase 4 (query expansion) and Ph
 ## License
 
 MIT
+
+## Local document search app
+
+Run `./run.sh setup`, provision the configured embedding model locally with `.venv/bin/python -c 'from sentence_transformers import SentenceTransformer; SentenceTransformer("all-MiniLM-L6-v2")'`, then run `./run.sh app` and open `http://127.0.0.1:8000/search`. The application uses a separate FastAPI entry point and stores its private library under `data/app_library`. It does not require a Groq key or use the existing `base` collection. `./run.sh api` continues to launch the developer API.
