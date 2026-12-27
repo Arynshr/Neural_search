@@ -48,7 +48,7 @@ check_env() {
     if [[ ! -f "$ENV_FILE" ]]; then
         warn ".env not found — copying from .env.example"
         cp "$PROJECT_ROOT/.env.example" "$ENV_FILE"
-        warn "Fill in GROQ_API_KEY in .env before running ingest or api"
+        warn "Set GROQ_API_KEY only if using the developer API synthesis"
     fi
 }
 
@@ -116,10 +116,9 @@ nltk.download('punkt_tab', quiet=True)
 
     success "Setup complete"
     echo -e "\n${BOLD}Next steps:${RESET}"
-    echo "  1. Add your GROQ_API_KEY to .env"
-    echo "  2. Drop PDF/DOCX files into data/documents/"
-    echo "  3. ./run.sh ingest"
-    echo "  4. ./run.sh start"
+    echo "  1. Provision the embedding model locally"
+    echo "  2. ./run.sh app"
+    echo "  3. Open http://127.0.0.1:8000/search"
 }
 
 cmd_ingest() {
@@ -144,62 +143,19 @@ cmd_api() {
         --log-level info
 }
 
-cmd_ui() {
+cmd_app() {
+    cd "$PROJECT_ROOT"
     activate_venv
-    local ui_dir
-    ui_dir="$(find_ui_dir)"
-    log "Starting Streamlit dashboard at http://localhost:8501"
-    log "UI directory: $ui_dir"
-    cd "$ui_dir"
-    PYTHONPATH="$SRC_DIR${PYTHONPATH:+:$PYTHONPATH}" streamlit run app.py \
-        --server.port 8501 \
-        --server.address localhost \
-        --browser.gatherUsageStats false
+    log "Building local search interface..."
+    npm --prefix "$PROJECT_ROOT/frontend" run build
+    log "Checking local embedding model (offline)..."
+    python3 -c 'from pathlib import Path; from neural_search.collections.app_library import AppLibrary; AppLibrary(Path("data/app_library")).model()' || error "Embedding model unavailable locally. Provision it with: .venv/bin/python -c 'from sentence_transformers import SentenceTransformer; SentenceTransformer("all-MiniLM-L6-v2")'"
+    log "Starting local app at http://$API_HOST:$API_PORT/search"
+    uvicorn neural_search.api.app_main:app --host "$API_HOST" --port "$API_PORT" --log-level info
 }
 
-cmd_start() {
-    activate_venv
-    check_env
-    ensure_dirs
-
-    # Start API in background if not already running
-    if [[ -f "$PID_FILE" ]] && kill -0 "$(cat "$PID_FILE")" 2>/dev/null; then
-        warn "API already running (PID $(cat "$PID_FILE")) — skipping"
-    else
-        log "Starting FastAPI in background..."
-        PYTHONPATH="$SRC_DIR" uvicorn neural_search.api.main:app \
-            --host "$API_HOST" \
-            --port "$API_PORT" \
-            --log-level info \
-            >> "$API_LOG" 2>&1 &
-        echo $! > "$PID_FILE"
-        success "API started (PID $(cat "$PID_FILE")) — logs: logs/api.log"
-
-        # Wait up to 15s for API to be ready
-        log "Waiting for API to be ready..."
-        for i in {1..15}; do
-            if curl -sf "http://$API_HOST:$API_PORT/health" &>/dev/null; then
-                success "API is up at http://$API_HOST:$API_PORT"
-                break
-            fi
-            if [[ $i -eq 15 ]]; then
-                warn "API did not respond in time — check logs/api.log"
-            fi
-            sleep 1
-        done
-    fi
-
-    # Start Streamlit in foreground — Ctrl+C triggers cleanup via trap
-    local ui_dir
-    ui_dir="$(find_ui_dir)"
-    log "Starting Streamlit dashboard (Ctrl+C to stop both)..."
-    trap cmd_stop EXIT
-    cd "$ui_dir"
-    PYTHONPATH="$SRC_DIR${PYTHONPATH:+:$PYTHONPATH}" streamlit run app.py \
-        --server.port 8501 \
-        --server.address localhost \
-        --browser.gatherUsageStats false
-}
+cmd_ui() { cmd_app; }
+cmd_start() { cmd_app; }
 
 cmd_stop() {
     if [[ -f "$PID_FILE" ]]; then
@@ -316,8 +272,9 @@ cmd_help() {
     echo ""
     echo -e "${BOLD}Server${RESET}"
     echo "  api                     Start FastAPI server in foreground"
-    echo "  ui                      Start Streamlit dashboard in foreground"
-    echo "  start                   Start API (background) + UI (foreground)"
+    echo "  app                     Build and start local search application"
+    echo "  ui                      Alias for app"
+    echo "  start                   Alias for app"
     echo "  stop                    Stop background API process"
     echo "  logs                    Tail live API logs"
     echo ""
@@ -343,6 +300,7 @@ case "$COMMAND" in
     setup)       cmd_setup ;;
     ingest)      cmd_ingest "$@" ;;
     api)         cmd_api ;;
+    app)         cmd_app ;;
     ui)          cmd_ui ;;
     start)       cmd_start ;;
     stop)        cmd_stop ;;

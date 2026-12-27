@@ -122,3 +122,9 @@ Thumbs.db
 # --- Package manager artifacts ---
 .npm/
 .pnpm-store/
+
+# Third-party AI agent skills
+.agents/
+
+# Optional: Ignore the CLI's skill lock file
+skills-lock.json
